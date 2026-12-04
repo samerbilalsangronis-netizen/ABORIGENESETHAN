@@ -101,7 +101,7 @@ export const games = {
     description: "Pesca la letra con la que empieza cada palabra.",
   },
   patron: {
-    name: "Teje el patrón", icon: "🧶", art: "manta", color: "sand", type: "pattern",
+    name: "Teje el patrón", icon: "🧶", art: "relato-mantas", color: "sand", type: "pattern",
     description: "Completa los dibujos de la manta wayúu.",
   },
   ordenar: {
