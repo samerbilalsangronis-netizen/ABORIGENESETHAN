@@ -67,68 +67,130 @@ export const peoples = {
   },
 };
 
-const options = (...choices) => choices.map(([icon, label]) => ({ icon, label }));
-const question = (title, choices, answer, hint, feedback, people, scene) =>
-  ({ title, choices, answer, hint, feedback, people, scene });
-
-function identify(image, description, labels, answer, hint, feedback, people, scene) {
-  return { title: "¿Qué ves en la imagen?", image, description, choices: labels.map(label => ({ label })), answer, hint, feedback, people, scene };
-}
+const options = (...choices) => choices.map(([icon, label, image]) => ({ icon, label, image }));
+const question = (title, choices, answer, hint, feedback, people, scene, image, description) =>
+  ({ title, choices, answer, hint, feedback, people, scene, image, description });
 
 export const games = {
   identificar: {
-    name: "¿Qué ves?", icon: "🔎", color: "sand", description: "Mira la imagen y toca su nombre.",
+    name: "¿Qué ves?", icon: "🔎", art: "piedra-humogrias", color: "sand", type: "quiz",
+    description: "Mira la imagen y toca su nombre.",
     rounds: [
-      identify("piedra-humogrias", "Dos piedras lisas, una pequeña sobre una base ancha.", ["Cesta", "Piedra de moler", "Canoa"], 1, "Sirve para triturar.", "¡Una piedra de moler!", "humogrias", 2),
-      identify("canoa", "Embarcación larga y estrecha de madera.", ["Canoa", "Cesta", "Remo"], 0, "En ella puedes viajar por el río.", "¡Una canoa! Sirve para navegar.", "warao", 4),
-      identify("maiz", "Mazorca cubierta de pequeños granos amarillos.", ["Yuca", "Maíz", "Casabe"], 1, "Sus granos crecen en una mazorca.", "¡Es maíz! Reconociste sus granos.", "wayuu", 2),
-      identify("manta", "Prenda larga, ancha y de colores.", ["Sombrero", "Guantes", "Manta wayúu"], 2, "Es una prenda que cubre el cuerpo.", "¡Es una manta wayúu!", "wayuu", 3),
-      identify("pescado", "Animal con aletas, escamas y cola.", ["Pescado", "Tortuga", "Guacamaya"], 0, "Nada con sus aletas.", "¡Es un pescado!", "warao", 2),
-      identify("casabe", "Torta redonda, delgada y plana.", ["Maíz", "Casabe", "Plátano"], 1, "Se prepara con yuca.", "¡Es casabe!", "pemon", 2),
+      question("¿Qué ves en la imagen?", options(["🧺","Cesta"],["🪨","Piedra de moler"],["🛶","Canoa"]), 1, "Sirve para triturar.", "¡Una piedra de moler!", "humogrias", 2, "piedra-humogrias", "Dos piedras lisas, una pequeña sobre una base ancha."),
+      question("¿Qué ves en la imagen?", options(["🛶","Canoa"],["🧺","Cesta"],["🪵","Remo"]), 0, "En ella puedes viajar por el río.", "¡Una canoa! Sirve para navegar.", "warao", 4, "canoa", "Embarcación larga y estrecha de madera."),
+      question("¿Qué ves en la imagen?", options(["🌱","Yuca"],["🌽","Maíz"],["🫓","Casabe"]), 1, "Sus granos crecen en una mazorca.", "¡Es maíz! Reconociste sus granos.", "wayuu", 2, "maiz", "Mazorca cubierta de pequeños granos amarillos."),
+      question("¿Qué ves en la imagen?", options(["👒","Sombrero"],["🧤","Guantes"],["👗","Manta wayúu"]), 2, "Es una prenda que cubre el cuerpo.", "¡Es una manta wayúu!", "wayuu", 3, "manta", "Prenda larga, ancha y de colores."),
+      question("¿Qué ves en la imagen?", options(["🐟","Pescado"],["🐢","Tortuga"],["🦜","Guacamaya"]), 0, "Nada con sus aletas.", "¡Es un pescado!", "warao", 2, "pescado", "Animal con aletas, escamas y cola."),
+      question("¿Qué ves en la imagen?", options(["🌽","Maíz"],["🫓","Casabe"],["🍌","Plátano"]), 1, "Se prepara con yuca.", "¡Es casabe!", "pemon", 2, "casabe", "Torta redonda, delgada y plana."),
     ],
   },
-  lugares: {
-    name: "¿Dónde vivían?", icon: "🏡", color: "river", description: "Encuentra el paisaje o el lugar de la historia.",
-    rounds: [
-      question("¿Qué casa de la lección Warao tiene el piso elevado sobre postes?", options(peoples.warao.place, peoples.wayuu.place, peoples.pemon.place), 0, "Está junto al agua del delta.", "¡Es el palafito! Los postes ayudan a mantener el piso en alto.", "warao", 1),
-      question("¿En qué lugar de la ranchería Wayúu se puede descansar a la sombra?", options(peoples.pemon.place, peoples.wayuu.place, peoples.warao.place), 1, "Su nombre empieza por enra.", "¡La enramada! Su techo da sombra.", "wayuu", 1),
-      question("¿Qué paisaje viste en la lección del pueblo Pemón?", options(["🌵","La Guajira"],["🌊","Delta del Orinoco"],["⛰️","Gran Sabana"]), 2, "Busca las montañas de cima plana.", "¡La Gran Sabana! Allí puedes ver tepuyes.", "pemon", 0),
-    ],
+  atrapa: {
+    name: "Atrapa los alimentos", icon: "🧺", art: "pescado", color: "river", type: "catch",
+    description: "Mueve la cesta y atrapa pescado, maíz y casabe.",
   },
-  cesta: {
-    name: "La cesta de alimentos", icon: "🧺", color: "sand", description: "Recoge alimentos que aparecen en las lecciones.",
-    rounds: [
-      question("Toca el alimento que algunas familias Warao obtienen al pescar.", options(["🌽","Maíz"],["🐟","Pescado"],["🫓","Casabe"]), 1, "Vive en el agua.", "¡El pescado va a la cesta!", "warao", 2),
-      question("Toca el alimento con granos amarillos que viste en La Guajira.", options(["🌽","Maíz"],["🐟","Pescado"],["🍌","Plátano"]), 0, "Sus granos crecen juntos en una mazorca.", "¡El maíz va a la cesta!", "wayuu", 2),
-      question("Toca la torta delgada hecha de yuca.", options(["🐟","Pescado"],["🌽","Maíz"],["🫓","Casabe"]), 2, "Su nombre empieza por ca.", "¡El casabe va a la cesta!", "pemon", 2),
-    ],
+  clasifica: {
+    name: "¿De qué pueblo es?", icon: "🏡", art: "guajira", color: "hill", type: "sort",
+    description: "Lleva cada objeto a la casa de su pueblo.",
   },
-  ropa: {
-    name: "¿Cómo se vestían?", icon: "🧵", color: "rose", description: "Reconoce las prendas que viste en las historias.",
-    rounds: [
-      question("¿Qué prenda corta usaban algunos hombres Warao en el pasado?", options(["🧣","Bufanda"],["👖","Pantalón"],["🧵","Guayuco"]), 2, "Se sujetaba a la cintura, como viste en la lección.", "¡El guayuco! Era una prenda corta.", "warao", 3),
-      question("¿Qué prenda larga aparece en la lección Wayúu?", options(["👗","Manta wayúu"],["👒","Sombrero"],["🧤","Guantes"]), 0, "Es una prenda que puede tener distintos colores.", "¡La manta wayúu!", "wayuu", 3),
-    ],
+  memoria: {
+    name: "Memoria de imágenes", icon: "🃏", art: "manta", color: "rose", type: "memory",
+    description: "Voltea las cartas y encuentra las parejas.",
   },
-  memoria: { name: "Memoria de imágenes", icon: "🃏", color: "hill", description: "Voltea las cartas y encuentra las parejas." },
-  ordenar: { name: "Ordena la historia", icon: "🛶", color: "river", description: "Descubre qué pasó primero, después y al final." },
+  pesca: {
+    name: "Pesca de letras", icon: "🎣", art: "canoa", color: "river", type: "fishing",
+    description: "Pesca la letra con la que empieza cada palabra.",
+  },
+  patron: {
+    name: "Teje el patrón", icon: "🧶", art: "manta", color: "sand", type: "pattern",
+    description: "Completa los dibujos de la manta wayúu.",
+  },
+  ordenar: {
+    name: "Ordena la historia", icon: "🛶", art: "relato-pesca", color: "hill", type: "order",
+    description: "¿Qué pasó primero, después y al final?",
+  },
   reto: {
-    name: "Reto del explorador", icon: "🏅", color: "sand", description: "Pon a prueba lo que descubriste.",
+    name: "Reto del explorador", icon: "🏅", art: "sabana", color: "rose", type: "quiz",
+    description: "Pon a prueba todo lo que descubriste.",
     rounds: [
-      question("¿En qué estado está el valle de los humogrías?", options(["⛰️","Táchira"],["🌵","Zulia"],["🌄","Bolívar"]), 0, "Recuerda la parada de La Grita.", "¡Táchira! Allí está La Grita.", "humogrias", 0),
-      question("¿Qué lugar tiene muchos brazos de río?", options(["🌊","El delta"],["⛰️","La Gran Sabana"],["🌵","La Guajira"]), 0, "Lo viste en la lección Warao.", "¡El delta del Orinoco!", "warao", 0),
-      question("¿En qué se puede navegar entre los canales del delta?", options(["🚲","Bicicleta"],["🛶","Canoa"],["🛹","Patineta"]), 1, "Flota y se puede mover con un remo.", "¡En una canoa!", "warao", 4),
-      question("¿Con qué trabajan las tejedoras que conociste en Paraguaipoa?", options(["🪨","Piedras"],["🍂","Hojas"],["🧶","Hilos"]), 2, "Pueden ser de muchos colores.", "¡Con hilos de colores!", "wayuu", 4),
-      question("¿Con qué se prepara el casabe?", options(["🌽","Maíz"],["🌱","Yuca"],["🍌","Plátano"]), 1, "Es una raíz que aparece en la lección Pemón.", "¡Con yuca!", "pemon", 2),
-      question("¿Cuándo viven las comunidades indígenas que conociste?", options(["📜","Solo en el pasado"],["🗓️","También en el presente"],["🌙","Solo en los cuentos"]), 1, "Recuerda lo que aprendiste sobre las familias que viven hoy en estas comunidades.", "¡También en el presente! Sus comunidades siguen formando parte de Venezuela.", "pemon", 4),
+      question("¿En qué estado está el valle de los humogrías?", options(["⛰️","Táchira","valle-humogrias"],["🌵","Zulia","guajira"],["🌄","Bolívar","sabana"]), 0, "Recuerda la parada de La Grita.", "¡Táchira! Allí está La Grita.", "humogrias", 0),
+      question("¿Qué lugar tiene muchos brazos de río?", options(["🌊","El delta","delta"],["⛰️","La Gran Sabana","sabana"],["🌵","La Guajira","guajira"]), 0, "Lo viste en la lección Warao.", "¡El delta del Orinoco!", "warao", 0),
+      question("¿Qué casa tiene el piso en alto, sobre postes?", options(["🛖","Churuata","sabana"],["🏠","Palafito","delta"],["🌤️","Enramada","guajira"]), 1, "Está junto al agua del delta.", "¡El palafito! Los postes mantienen el piso en alto.", "warao", 1),
+      question("¿Con qué trabajan las tejedoras de Paraguaipoa?", options(["🪨","Piedras"],["🍂","Hojas"],["🧶","Hilos"]), 2, "Pueden ser de muchos colores.", "¡Con hilos de colores!", "wayuu", 4),
+      question("¿Quién ayuda a dos familias wayúu a ponerse de acuerdo?", options(["💬","El palabrero","palabrero"],["🎣","El pescador","relato-pesca"],["🧺","La tejedora","cesteria"]), 0, "Lleva la palabra de una familia a la otra.", "¡El palabrero! Ayuda a escuchar y a buscar un acuerdo.", "wayuu", 5),
+      question("¿Con qué se prepara el casabe?", options(["🌽","Maíz","maiz"],["🌱","Yuca","conuco"],["🐟","Pescado","pescado"]), 1, "Es una raíz que aparece en la lección Pemón.", "¡Con yuca!", "pemon", 2),
+      question("¿Qué herramienta usaban los humogrías para triturar?", options(["🪨","Piedra de moler","piedra-humogrias"],["🛶","Canoa","canoa"],["🧺","Cesta","cesteria"]), 0, "Una piedra pequeña se mueve sobre otra grande.", "¡La piedra de moler!", "humogrias", 2),
+      question("¿Cuándo viven las comunidades indígenas que conociste?", options(["📜","Solo en el pasado"],["🗓️","También hoy"],["🌙","Solo en los cuentos"]), 1, "Recuerda a las familias que viven hoy en estas comunidades.", "¡También hoy! Sus comunidades siguen formando parte de Venezuela.", "pemon", 4),
     ],
   },
 };
 
+/* Atrapa los alimentos: comida de las lecciones y cosas que no se comen. */
+export const catchItems = {
+  good: [["pescado", "Pescado"], ["maiz", "Maíz"], ["casabe", "Casabe"]],
+  bad: [["🥾", "Bota"], ["🧦", "Media"], ["🪨", "Piedra"], ["📎", "Clip"]],
+};
+
+/* ¿De qué pueblo es? */
+export const sortBins = [
+  { id: "warao", label: "Warao", art: "delta" },
+  { id: "wayuu", label: "Wayúu", art: "guajira" },
+  { id: "pemon", label: "Pemón", art: "sabana" },
+  { id: "humogrias", label: "Humogrías", art: "valle-humogrias" },
+];
+export const sortItems = [
+  { label: "Canoa", art: "canoa", bin: "warao", hint: "Navega por los canales del delta." },
+  { label: "Pescado", art: "pescado", bin: "warao", hint: "Viene del río Orinoco." },
+  { label: "Guayuco", art: "guayuco", bin: "warao", hint: "Lo usaban algunos hombres del delta." },
+  { label: "Cesta de moriche", art: "cesteria", bin: "warao", hint: "Se teje con fibras de la palma del delta." },
+  { label: "Manta wayúu", art: "manta", bin: "wayuu", hint: "Su nombre te da la pista." },
+  { label: "Maíz", art: "maiz", bin: "wayuu", hint: "Se cultiva en La Guajira." },
+  { label: "Palabrero", art: "palabrero", bin: "wayuu", hint: "Ayuda a las familias de La Guajira." },
+  { label: "Casabe", art: "casabe", bin: "pemon", hint: "Se prepara en la Gran Sabana." },
+  { label: "Yuca del conuco", art: "conuco", bin: "pemon", hint: "Crece cerca de los tepuyes." },
+  { label: "Piedra de moler", art: "piedra-humogrias", bin: "humogrias", hint: "Herramienta de piedra del valle de La Grita." },
+];
+
+/* Memoria de imágenes. */
 export const pairs = [
-  { icon: "🛶", label: "Canoa", fact: "Sirve para navegar por los canales del delta." },
-  { icon: "🧶", label: "Hilos", fact: "Las tejedoras Wayúu crean piezas con hilos de colores." },
-  { icon: "🫓", label: "Casabe", fact: "Es una torta de yuca." },
+  { art: "canoa", label: "Canoa", fact: "La canoa sirve para navegar por los canales del delta." },
+  { art: "manta", label: "Manta wayúu", fact: "La manta wayúu puede tener muchos colores." },
+  { art: "casabe", label: "Casabe", fact: "El casabe es una torta de yuca." },
+  { art: "maiz", label: "Maíz", fact: "En La Guajira se cultiva maíz." },
+  { art: "pescado", label: "Pescado", fact: "Las familias Warao pescan en el río." },
+  { art: "guayuco", label: "Guayuco", fact: "El guayuco era una prenda corta del delta." },
+];
+
+/* Pesca de letras. */
+export const fishingWords = [
+  { word: "CANOA", art: "canoa" },
+  { word: "MAÍZ", art: "maiz" },
+  { word: "PESCADO", art: "pescado" },
+  { word: "GUAYUCO", art: "guayuco" },
+  { word: "MANTA", art: "manta" },
+  { word: "CASABE", art: "casabe" },
+];
+
+/* Teje el patrón: cada número es una figura de la manta. */
+export const patternShapes = [
+  { id: "rombo", label: "rombo rojo", color: "#d6372e" },
+  { id: "triangulo", label: "triángulo amarillo", color: "#f2b632" },
+  { id: "cuadro", label: "cuadrado verde", color: "#2f8f5b" },
+  { id: "circulo", label: "círculo azul", color: "#2f6fb5" },
+];
+export const patternRounds = [
+  { row: [0, 1, 0, 1, 0, 1, 0], missing: [6] },
+  { row: [2, 2, 3, 2, 2, 3, 2], missing: [5] },
+  { row: [0, 1, 2, 0, 1, 2, 0], missing: [4] },
+  { row: [3, 0, 0, 3, 0, 0, 3], missing: [5, 6] },
+  { row: [1, 2, 3, 1, 2, 3, 1], missing: [3, 5] },
+  { row: [0, 0, 1, 1, 0, 0, 1], missing: [2, 6] },
+];
+
+/* Ordena la historia. */
+export const stories = [
+  { people: "warao", steps: [["relato-canal", "Salir en canoa"], ["relato-pesca", "Pescar en el río"], ["relato-vestido", "Volver a casa"]] },
+  { people: "pemon", steps: [["conuco", "Sacar la yuca del conuco"], ["relato-budare", "Preparar el casabe"], ["mesa", "Compartir el casabe"]] },
+  { people: "humogrias", steps: [["valle-humogrias", "Los humogrías viven en el valle"], ["piedra-humogrias", "Hacen herramientas de piedra"], ["escena-humogrias", "Se funda la ciudad de La Grita"], ["cuaderno-humogrias", "Hoy una niña aprende su historia"]] },
 ];
 
 export const sources = [

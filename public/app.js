@@ -1,67 +1,74 @@
-import { games, pairs, peoples, sources } from "./content.js";
-
+import { games, peoples, sources } from "./content.js";
+import { confetti, isMuted, play, setMuted } from "./efectos.js";
+import { engines } from "./juegos.js";
 import { listenButton, stopListening } from "./narracion.js";
 
 const main = document.querySelector("main");
 const scenery = document.querySelector("#scenery");
 const announcement = document.querySelector("#announcement");
 const progressKey = "aborigenes-ethan-recorrido-v1";
+const starsKey = "aborigenes-ethan-estrellas-v1";
 const lessonIds = Object.keys(peoples);
 const gameIds = Object.keys(games);
 const validProgress = [...lessonIds, ...gameIds];
 let progress = new Set();
-let roundState;
-let currentGame;
-let returnToLesson;
+let stars = {};
 let sceneKey = "";
-let pendingFlip;
-let lastRoute = "";
+let cleanup = null;
+let gameMemory = { id: null, data: {} };
 
 try {
   const saved = JSON.parse(localStorage.getItem(progressKey));
   if (Array.isArray(saved)) progress = new Set(saved.filter(id => validProgress.includes(id)));
+  const savedStars = JSON.parse(localStorage.getItem(starsKey));
+  if (savedStars && typeof savedStars === "object") {
+    for (const id of gameIds) if (Number.isInteger(savedStars[id])) stars[id] = Math.min(3, Math.max(0, savedStars[id]));
+  }
 } catch {
-  // The site also works when browser storage is unavailable.
+  // La web funciona aunque el navegador no permita guardar datos.
 }
 
-function saveProgress() {
+function save() {
   try {
     localStorage.setItem(progressKey, JSON.stringify([...progress]));
+    localStorage.setItem(starsKey, JSON.stringify(stars));
   } catch {
-    // Keep the current session usable when storage is disabled.
+    // Sin almacenamiento, el avance dura solo esta visita.
   }
 }
 
-function complete(id) {
+function complete(id, earned) {
   progress.add(id);
-  saveProgress();
+  if (earned) stars[id] = Math.max(stars[id] ?? 0, earned);
+  save();
 }
 
+const totalStars = () => Object.values(stars).reduce((a, b) => a + b, 0);
 const emoji = (value, className = "") => `<span class="${className}" aria-hidden="true">${value}</span>`;
-const button = (label, action, style = "secondary", attrs = "") =>
-  `<button type="button" class="btn ${style}" data-action="${action}" ${attrs}>${label}</button>`;
 const link = (label, href, style = "secondary") => `<a class="btn ${style}" href="${href}">${label}</a>`;
 const back = (label, href) => `<a class="breadcrumb" href="${href}">← ${label}</a>`;
-const sectionHead = (title, description = "") => `<div class="section-head"><div><h2>${title}</h2>${description ? `<p>${description}</p>` : ""}</div></div>`;
-const pageHead = (title, description = "") => `<div class="page-head"><h1>${title}</h1>${description ? `<p>${description}</p>` : ""}</div>`;
-const escapeHtml = (value) => String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+const starRow = (count, max = 3) => `<span class="stars" aria-label="${count} de ${max} estrellas">${Array.from({ length: max }, (_, i) => `<i class="${i < count ? "on" : ""}">★</i>`).join("")}</span>`;
 
+/* ---------- tarjetas ---------- */
 function lessonCards() {
-  return `<div class="cards">${Object.entries(peoples).map(([id, people]) =>
-    `<a class="card" href="#leccion/${id}/1">
-      <img class="cover" src="./art/escena-${id}.webp" alt="" decoding="async" loading="lazy">
-      <div class="card-body"><span class="kicker">${people.area}</span>
-        <h3>${people.name}</h3><p>${people.intro}</p><span>${progress.has(id) ? "✓ Volver a explorar" : "Explorar →"}</span>
-      </div>
+  return `<div class="cards lessons">${Object.entries(peoples).map(([id, people]) =>
+    `<a class="card lesson-card ${people.color}" href="#leccion/${id}/1">
+      <span class="cover-wrap"><img class="cover" src="./art/escena-${id}.webp" alt="" decoding="async" loading="lazy">
+        ${progress.has(id) ? `<span class="stamp-mini" aria-hidden="true">✓</span>` : ""}</span>
+      <span class="card-body"><span class="kicker">📍 ${people.area}</span>
+        <h3>${people.name}</h3><span class="card-text">${people.intro}</span>
+        <span class="card-cta">${progress.has(id) ? "✓ Volver a explorar" : "Explorar →"}</span>
+      </span>
     </a>`).join("")}</div>`;
 }
 
 function gameCards() {
-  return `<div class="cards">${Object.entries(games).map(([id, game]) =>
+  return `<div class="cards games">${Object.entries(games).map(([id, game]) =>
     `<a class="card game-card ${game.color}" href="#juego/${id}">
-      <div class="card-body">${emoji(game.icon, "game-icon")}<h3>${game.name}</h3>
-        <p>${game.description}</p><span>${progress.has(id) ? "✓ Volver a jugar" : "Jugar →"}</span>
-      </div>
+      <span class="game-art"><img src="./art/${game.art}.webp" alt="" decoding="async" loading="lazy">${emoji(game.icon, "game-badge")}</span>
+      <span class="card-body"><h3>${game.name}</h3><span class="card-text">${game.description}</span>
+        <span class="card-cta">${stars[id] ? starRow(stars[id]) : "¡Jugar! →"}</span>
+      </span>
     </a>`).join("")}</div>`;
 }
 
@@ -69,33 +76,30 @@ function home() {
   return `<section class="hero">
     <div class="hero-copy"><p class="eyebrow">Venezuela · Primer grado</p>
       <h1>Explora con <span>Ethan</span></h1>
-      <p>Una aventura por los pueblos originarios de Venezuela.</p>
-      <div class="actions">${listenButton("Escuchar a Ethan", "", true)}${link(`${emoji("🧭")} ¡Vamos a explorar!`, "#viaje/wayuu", "gold")}${link(`${emoji("🎲")} Jugar`, "#jugar", "")}</div>
+      <p>¡Hola! Viaja conmigo a conocer los pueblos originarios de Venezuela.</p>
+      <div class="actions hero-actions">
+        ${link(`${emoji("🧭")} ¡Vamos a explorar!`, "#viaje/wayuu", "gold big")}
+        ${link(`${emoji("🎮")} Jugar`, "#jugar", "primary big")}
+        ${listenButton("Escuchar a Ethan", "", true)}
+      </div>
+      <p class="hero-stars">${emoji("⭐")} Tienes <b>${totalStars()}</b> estrellas · <a href="#progreso">Ver mi pasaporte</a></p>
     </div>
-    <p class="scene-caption">${emoji("📍")} Gran Sabana</p>
   </section>
-  <section class="section white-card gallery">${sectionHead("Elige tu primera aventura")}${lessonCards()}</section>
-  <section class="section white-card gallery">${sectionHead("Vamos a jugar")}${gameCards()}</section>`;
+  <section class="panel">
+    <div class="section-head"><h2>Elige tu aventura</h2><p>Cuatro pueblos, cuatro historias.</p></div>${lessonCards()}
+  </section>
+  <section class="panel">
+    <div class="section-head"><h2>¡A jugar!</h2><p>Gana hasta 3 estrellas en cada juego.</p></div>${gameCards()}
+  </section>`;
 }
 
-const itemImages = {
-  "Pescado": "pescado", "Maíz": "maiz", "Casabe": "casabe",
-  "Manta wayúu": "manta", "Guayuco": "guayuco", "Canoa": "canoa",
-};
-const placeImages = {
-  "Palafito": "delta", "Enramada": "guajira", "Churuata comunitaria": "sabana",
-  "La Guajira": "guajira", "Delta del Orinoco": "delta", "Gran Sabana": "sabana",
-};
-const itemArt = (filename, isPlace) => `<img class="choice-art${isPlace ? " landscape" : ""}" src="./art/${filename}.webp" alt="">`;
+/* ---------- mapa y viaje ---------- */
 const lessonArt = {
   warao: ["delta", "escena-warao", "relato-pesca", "relato-vestido", "relato-canal"],
   wayuu: ["guajira", "escena-wayuu", "relato-cosecha", "relato-mantas", "escena-wayuu"],
   pemon: ["sabana", "escena-pemon", "relato-budare", "mesa", "escena-pemon"],
 };
-
-
 const pins = { humogrias: [22, 47], wayuu: [19.1, 19.1], warao: [78.5, 35.6], pemon: [79.1, 61.9] };
-
 const stops = [
   { id: "wayuu", title: "Entre cactus y tejidos" },
   { id: "humogrias", title: "El valle de los humogrías" },
@@ -105,7 +109,7 @@ const stops = [
 const tourPath = (id) => `#viaje/${id}`;
 
 function routeMap(current, compact = false) {
-  const landscapes = { humogrias: "escena-humogrias", wayuu: "guajira", warao: "delta", pemon: "sabana" };
+  const landscapes = { humogrias: "valle-humogrias", wayuu: "guajira", warao: "delta", pemon: "sabana" };
   return `<div class="map tour-map${compact ? " compact-map" : ""}">
     <img src="./art/mapa.svg" alt="Mapa de Venezuela">
     <svg class="route-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -113,193 +117,158 @@ function routeMap(current, compact = false) {
     </svg>
     ${stops.map(({ id }, index) => {
       const [x, y] = pins[id];
-      return `<a class="pin tour-pin" style="left:${x}%;top:${y}%" href="${tourPath(id)}"
-        aria-label="Parada ${index + 1}, ${peoples[id].area}" ${id === current ? 'aria-current="step"' : ""}><img src="./art/${landscapes[id]}.webp" alt=""><b>${index + 1}</b><span>${peoples[id].area}</span></a>`;
+      return `<a class="tour-pin ${progress.has(id) ? "visited" : ""}" style="left:${x}%;top:${y}%" href="${tourPath(id)}"
+        aria-label="Parada ${index + 1}, ${peoples[id].area}" ${id === current ? 'aria-current="step"' : ""}><img src="./art/${landscapes[id]}.webp" alt=""><b>${progress.has(id) ? "✓" : index + 1}</b><span>${peoples[id].area}</span></a>`;
     }).join("")}
   </div>`;
 }
 
 function explore() {
-  return `${pageHead("Explora el mapa", "Toca un paisaje para viajar con Ethan.")}
+  return `<section class="panel">
+    <div class="page-head"><h1>Explora el mapa</h1><p>Toca un paisaje para viajar con Ethan.</p></div>
     ${routeMap()}
-    <div class="actions map-actions">${link("Iniciar recorrido visual →", tourPath(stops[0].id), "gold")}</div>
-    ${lessonCards()}`;
+    <div class="actions map-actions">${link("🧭 Iniciar el viaje →", tourPath(stops[0].id), "gold big")}</div>
+    ${lessonCards()}
+  </section>`;
 }
 
-function tour(id = stops[0].id) {
+function tour(id) {
   const index = stops.findIndex(stop => stop.id === id);
   const stop = stops[index];
   if (!stop) {
-    return `<section class="scene-stage"><article class="white-card focus-card tour-card">
+    return `<section class="scene-stage"><article class="panel focus-card tour-card">
       ${back("Mapa", "#explorar")}
+      <p class="big-emoji" aria-hidden="true">🎉</p>
       <h1>¡Completaste el viaje!</h1>
       <p>Visitaste La Guajira, La Grita, el delta del Orinoco y la Gran Sabana.</p>
       ${routeMap(null, true)}
-      <div class="actions">${link("Jugar →", "#jugar", "gold")}${link("Volver al mapa", "#explorar")}</div>
+      <div class="actions">${link("🎮 ¡A jugar!", "#jugar", "gold big")}${link("Volver al mapa", "#explorar")}</div>
     </article></section>`;
   }
   const people = peoples[id];
-  const previous = stops[index - 1];
   const next = stops[index + 1];
-  return `<section class="scene-stage tour-stage"><article class="white-card focus-card tour-card">
+  const previous = stops[index - 1];
+  return `<section class="scene-stage tour-stage"><article class="panel focus-card tour-card">
     ${back("Mapa", "#explorar")}
-    <p class="eyebrow">Viaje con Ethan · Parada ${index + 1} de ${stops.length}</p>
+    <div class="tour-progress" aria-hidden="true">${stops.map((_, i) => `<i class="${i <= index ? "on" : ""}"></i>`).join("")}</div>
+    <p class="eyebrow">Parada ${index + 1} de ${stops.length}</p>
     <h1>${people.area}</h1>
     <p class="tour-subtitle">${stop.title} · Pueblo ${people.name}</p>
     <p>${people.intro}</p>
     ${routeMap(id, true)}
     <div class="actions tour-actions">
-      ${link("Ver la lección", `#leccion/${id}/1/viaje`)}
-      ${next ? link("Siguiente parada →", tourPath(next.id), "gold") : link("Terminar viaje →", tourPath("fin"), "gold")}
+      ${link("📖 Ver la historia", `#leccion/${id}/1/viaje`, "primary")}
+      ${next ? link("Siguiente parada →", tourPath(next.id), "gold") : link("Terminar el viaje →", tourPath("fin"), "gold")}
     </div>
     ${previous ? `<a class="tour-previous" href="${tourPath(previous.id)}">← Parada anterior</a>` : ""}
   </article></section>`;
 }
 
-function lesson(id, sceneIndex, fromTour = false) {
+/* ---------- lección ---------- */
+function lesson(id, sceneIndex, source) {
   const people = peoples[id];
-  const [topic, title, description, , , imageDescription] = people.scenes[sceneIndex];
+  const [topic, title, description, icon, , imageDescription] = people.scenes[sceneIndex];
   const last = sceneIndex === people.scenes.length - 1;
-  const lessonPath = (page) => `#leccion/${id}/${page}${fromTour ? "/viaje" : ""}`;
+  const suffix = source ? `/${source}` : "";
+  const lessonPath = (page) => `#leccion/${id}/${page}${suffix}`;
+  const fromGame = source?.startsWith("juego-") && gameIds.includes(source.slice(6)) ? source.slice(6) : null;
+  const backLink = source === "viaje" ? back("Volver al viaje", tourPath(id)) : fromGame ? back(`Volver a ${games[fromGame].name}`, `#juego/${fromGame}`) : back("Mapa", "#explorar");
+  const finish = fromGame ? link("Volver al juego →", `#juego/${fromGame}`, "gold")
+    : `<button type="button" class="btn gold" data-action="finish-lesson:${id}">${source === "viaje" ? "Volver al viaje →" : "¡Terminé! Ganar sello ✓"}</button>`;
   return `<section class="scene-stage lesson-stage">
     <article class="lesson-overlay">
-      ${fromTour ? back("Volver al viaje", tourPath(id)) : back("Mapa", "#explorar")}
+      ${backLink}
       <p class="eyebrow">Pueblo ${people.name} · ${people.area}</p>
+      <div class="lesson-bar" role="progressbar" aria-label="Avance de la historia" aria-valuemin="1" aria-valuemax="${people.scenes.length}" aria-valuenow="${sceneIndex + 1}"><i style="width:${((sceneIndex + 1) / people.scenes.length) * 100}%"></i></div>
       <nav class="steps" aria-label="Páginas de la lección">${people.scenes.map(([label], index) =>
-        `<a href="${lessonPath(index + 1)}" aria-label="Página ${index + 1}, ${label}" ${index === sceneIndex ? 'aria-current="step"' : ""}>${index + 1}</a>`).join("")}</nav>
+        `<a href="${lessonPath(index + 1)}" aria-label="Página ${index + 1}, ${label}" ${index === sceneIndex ? 'aria-current="step"' : ""} class="${index < sceneIndex ? "seen" : ""}">${index + 1}</a>`).join("")}</nav>
       ${imageDescription ? `<p class="sr-only">${imageDescription}</p>` : ""}
-      <div class="lesson-copy"><span class="kicker">${topic}</span><h1 id="scene-title" tabindex="-1">${title}</h1><p>${description}</p></div>
+      <div class="lesson-copy"><span class="kicker"><span aria-hidden="true">${icon}</span> ${topic}</span><h1 id="scene-title" tabindex="-1">${title}</h1><p>${description}</p></div>
       <div class="actions lesson-controls">
-        ${listenButton("Escuchar la lección", title + ". " + description)}
-        ${sceneIndex > 0 ? link("← Anterior", lessonPath(sceneIndex)) : ""}
-        ${last ? button(fromTour ? "Volver al viaje →" : "Terminar y jugar →", `finish-lesson:${id}`, "") : link("Siguiente →", lessonPath(sceneIndex + 2), "")}
-        ${returnToLesson ? button("Volver a mi pregunta", "return-game") : ""}
+        ${listenButton("Escuchar", title + ". " + description)}
+        ${sceneIndex > 0 ? link("←", lessonPath(sceneIndex), "secondary round") : ""}
+        ${last ? finish : link("Siguiente →", lessonPath(sceneIndex + 2), "gold")}
       </div>
     </article>
   </section>`;
 }
 
-function shuffle(values) {
-  const order = values.slice();
-  for (let index = order.length - 1; index > 0; index--) {
-    const swap = Math.floor(Math.random() * (index + 1));
-    [order[index], order[swap]] = [order[swap], order[index]];
-  }
-  return order;
-}
-
-function initGame(id) {
-  clearTimeout(pendingFlip);
-  currentGame = id;
-  roundState = {
-    index: 0, selected: -1, hint: false, solved: false, done: false,
-    deck: shuffle([0, 1, 2, 0, 1, 2]), open: [], matched: [], fact: "",
-    order: [], sequencePeople: "warao", shuffledOrder: shuffle([0, 1, 2]),
-  };
-}
-
-function choice(label, icon, action, state = "", disabled = false, marker = "", textOnly = false) {
-  const picture = itemImages[label] ?? placeImages[label];
-  return `<button type="button" class="option ${state}" data-action="${action}" ${disabled ? "disabled" : ""}>
-    ${textOnly ? "" : picture ? itemArt(picture, Boolean(placeImages[label])) : emoji(icon)}<span>${escapeHtml(label)}${marker ? ` ${marker}` : ""}</span>
-  </button>`;
-}
-
-function notice(message, success = false) {
-  return `<div class="notice ${success ? "success" : ""}">
-    <p>${success ? "✓" : "💡"} ${escapeHtml(message)}</p>
-  </div>`;
-}
-
-function roundArt(game, title, eyebrow) {
-  return `<div class="round-art ${game.color}">${emoji(game.icon, "game-icon")}<div>
-    <span class="kicker">${eyebrow}</span><h2 id="game-step" tabindex="-1">${title}</h2>
-  </div></div>`;
-}
-
-function quiz(id, game) {
-  const state = roundState;
-  const item = game.rounds[state.index];
-  const basket = id === "cesta" ? Object.values(peoples).slice(0, state.index + (state.solved ? 1 : 0)) : [];
-  const feedback = state.solved ? item.feedback : state.hint ? item.hint : "";
-  return `${roundArt(game, item.title, `Pregunta ${state.index + 1} de ${game.rounds.length}`)}
-    ${item.image ? `<img class="identify-image" src="./art/${item.image}.webp" alt="${escapeHtml(item.description)}">` : ""}
-    <div class="actions">${listenButton("Escuchar", [item.title, ...item.choices.map(choice => choice.label), feedback].filter(Boolean).join(". "))}${!state.solved ? button("Ver pista", "hint") : ""}${button("Ver la lección", "review-lesson")}</div>
-    <div class="choices">${item.choices.map(({ label, icon }, index) => {
-      const correct = state.solved && index === item.answer;
-      const wrong = !state.solved && state.selected === index;
-      return choice(label, icon, `answer:${index}`, correct ? "correct" : wrong ? "wrong" : "", state.solved, correct ? "✓" : wrong ? "↻" : "", Boolean(item.image));
-    }).join("")}</div>
-    ${id === "cesta" ? `<p class="basket">${emoji("🧺")} Cesta ${basket.length} de 3 ${basket.map(people => emoji(people.food[0])).join("")}</p>` : ""}
-    ${feedback ? notice(feedback, state.solved) : ""}
-    ${state.solved ? `<div class="actions">${button(state.index + 1 === game.rounds.length ? "Ver mi logro →" : "Siguiente →", "next-round", "")}</div>` : ""}`;
-}
-
-function memory(game) {
-  const state = roundState;
-  return `${roundArt(game, "Encuentra las parejas", `${state.matched.length / 2} de 3 parejas`)}
-    <p>Voltea dos cartas. Busca dos imágenes iguales.</p>${listenButton("Escuchar", "Voltea dos cartas. Busca dos imágenes iguales. " + state.fact)}
-    <div class="memory">${state.deck.map((pair, index) => {
-      const matched = state.matched.includes(index);
-      const visible = state.open.includes(index) || matched;
-      const locked = state.open.length === 2 || visible;
-      return choice(visible ? pairs[pair].label : `Carta ${index + 1}`, visible ? pairs[pair].icon : "✦", `flip:${index}`, matched ? "matched" : visible ? "" : "face-down", locked, matched ? "✓" : "");
-    }).join("")}</div>
-    ${state.fact ? notice(state.fact, !state.open.length) : ""}
-    ${state.matched.length === state.deck.length ? `<div class="actions">${button("Ver mi logro →", "finish-game", "")}</div>` : ""}`;
-}
-
-function sequence(game) {
-  const state = roundState;
-  const people = peoples[state.sequencePeople];
-  const text = state.solved ? "¡Encontraste el orden!" : state.hint ? "Probemos de nuevo. Piensa en lo que pasó primero." : "";
-  return `${roundArt(game, "¿Qué pasó primero?", `Historia del pueblo ${people.name}`)}
-    <p>Toca las escenas en orden. Puedes deshacer tu última elección.</p>
-    <div class="actions">
-      ${listenButton("Escuchar", "Toca las escenas en orden. " + state.shuffledOrder.map(index => people.sequence[index][1]).join(". "))}
-      <label for="sequence-people">Historia</label>
-      <select id="sequence-people" class="btn secondary">${lessonIds.map(id => `<option value="${id}" ${id === state.sequencePeople ? "selected" : ""}>${peoples[id].name}</option>`).join("")}</select>
-    </div>
-    <div class="choices">${state.shuffledOrder.map(index =>
-      choice(people.sequence[index][1], people.sequence[index][0], `place:${index}`, state.order.includes(index) ? "matched" : "", state.solved || state.order.includes(index))).join("")}</div>
-    <ol class="sequence">${state.order.map((index, position) => `<li>${position + 1}. ${emoji(people.sequence[index][0])} ${people.sequence[index][1]}</li>`).join("")}</ol>
-    ${text ? notice(text, state.solved) : ""}
-    <div class="actions">
-      ${state.solved ? button("Ver mi logro →", "finish-game", "") :
-        `${state.order.length ? button("Deshacer", "undo") : ""}${state.order.length === 3 ? button("Revisar orden", "check-order", "") : ""}`}
-    </div>`;
-}
-
-function gameView(id) {
+/* ---------- juegos ---------- */
+function gameShell(id) {
   const game = games[id];
-  let body;
-  if (roundState.done) {
-    body = `${emoji("🏅", "medal")}<h2 id="game-step" tabindex="-1">¡Actividad completada!</h2>
-      <p>Tu estrella de ${game.name} está en Mis logros.</p>
-      <div class="actions">${link("Más juegos", "#jugar", "")}${link("Mis logros", "#progreso")}${button("Jugar otra vez", "replay")}</div>`;
-  } else if (game.rounds) {
-    body = quiz(id, game);
-  } else {
-    body = id === "memoria" ? memory(game) : sequence(game);
-  }
-  return `<div class="scene-stage game-stage"><section class="white-card focus-card board">${back("Juegos", "#jugar")}<h1 class="activity-name">${game.name}</h1>${body}</section></div>`;
+  return `<div class="scene-stage game-stage"><section class="panel board ${game.color}-tint" data-game="${id}">
+    <div class="board-head">${back("Juegos", "#jugar")}
+      <h1 class="activity-name">${emoji(game.icon, "title-icon")} ${game.name}</h1>
+      ${stars[id] ? `<span class="best">Récord ${starRow(stars[id])}</span>` : ""}</div>
+    <div class="game-body" data-body></div>
+  </section></div>`;
 }
 
+const cheers = ["¡Lo lograste!", "¡Muy bien!", "¡Excelente trabajo!"];
+function mountGame(id) {
+  const game = games[id];
+  const body = main.querySelector("[data-body]");
+  if (gameMemory.id !== id) gameMemory = { id, data: {} };
+  const ctx = {
+    id, game, body, memory: gameMemory.data, announce,
+    finish(earned, extra = "") {
+      cleanup?.();
+      cleanup = null;
+      complete(id, earned);
+      play("win");
+      confetti();
+      const others = gameIds.filter(g => g !== id && !stars[g]);
+      const suggestion = others[0] ?? gameIds[(gameIds.indexOf(id) + 1) % gameIds.length];
+      body.innerHTML = `<div class="win">
+        <div class="win-stars" aria-hidden="true">${[0, 1, 2].map(i => `<i class="${i < earned ? "on" : ""}" style="animation-delay:${.2 + i * .25}s">★</i>`).join("")}</div>
+        <h2 id="game-step" tabindex="-1">${cheers[earned - 1]}</h2>
+        <p>Ganaste ${earned} de 3 estrellas en ${game.name}.</p>
+        ${extra}
+        <div class="actions center">
+          <button type="button" class="btn gold big" data-action="replay">↻ Jugar otra vez</button>
+          ${link(`${games[suggestion].icon} ${games[suggestion].name}`, `#juego/${suggestion}`, "primary big")}
+          ${link("Todos los juegos", "#jugar")}
+        </div></div>`;
+      announce(`${cheers[earned - 1]} Ganaste ${earned} de 3 estrellas.`);
+      body.querySelector("#game-step").focus({ preventScroll: true });
+      body.closest(".board")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    },
+  };
+  cleanup = engines[game.type](ctx) || null;
+}
+
+/* ---------- logros ---------- */
 function progressView() {
-  const list = (ids, object, path) => `<ul class="list">${ids.map(id =>
-    `<li><a href="${path(id)}"><span>${object[id].name}</span><span>${progress.has(id) ? "★ Completado" : "→ Abrir"}</span></a></li>`).join("")}</ul>`;
-  return `${pageHead("Mis logros", `Has completado ${progress.size} de ${validProgress.length} actividades.`)}
-    <progress class="meter" value="${progress.size}" max="${validProgress.length}" aria-label="Actividades completadas"></progress>
-    <section>${sectionHead("Lecciones")}${list(lessonIds, peoples, id => `#leccion/${id}/1`)}</section>
-    <section class="section">${sectionHead("Juegos")}${list(gameIds, games, id => `#juego/${id}`)}</section>`;
+  const done = lessonIds.filter(id => progress.has(id)).length;
+  const max = gameIds.length * 3;
+  return `<section class="panel">
+    <div class="page-head"><h1>Mi pasaporte</h1><p>Gana un sello en cada historia y estrellas en cada juego.</p></div>
+    <div class="passport">${lessonIds.map(id => `<a class="stamp ${progress.has(id) ? "got" : ""}" href="#leccion/${id}/1">
+      <span class="stamp-img"><img src="./art/escena-${id}.webp" alt=""></span>
+      <b>${peoples[id].name}</b><small>${progress.has(id) ? "✓ Sello ganado" : "Por descubrir"}</small></a>`).join("")}</div>
+    <div class="score-row"><p class="hud-pill big">📖 Sellos: <b>${done}</b> / ${lessonIds.length}</p><p class="hud-pill big">⭐ Estrellas: <b>${totalStars()}</b> / ${max}</p></div>
+    <div class="meter" role="progressbar" aria-label="Estrellas ganadas" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${totalStars()}"><i style="width:${(totalStars() / max) * 100}%"></i></div>
+    <div class="section-head"><h2>Mis juegos</h2></div>
+    <ul class="score-list">${gameIds.map(id => `<li><a href="#juego/${id}">${emoji(games[id].icon)}<span>${games[id].name}</span>${starRow(stars[id] ?? 0)}</a></li>`).join("")}</ul>
+  </section>`;
 }
 
 function guide() {
-  return `<div class="guide">${pageHead("Guía docente", "Pueblos originarios de Venezuela · Primer grado")}
-    <section><h2>Cómo usar la web</h2><p>Abre una lección, escucha una escena y conversa sobre sus detalles. Después, invita al grupo a responder el juego sobre lo que vio.</p>
-      <ul><li>Relacionar un paisaje con una vivienda o lugar de reunión.</li><li>Distinguir alimentos y prendas en su contexto.</li><li>Reconocer que los pueblos originarios siguen presentes en Venezuela.</li></ul>
+  return `<section class="panel guide">
+    <div class="page-head"><h1>Guía docente</h1><p>Pueblos originarios de Venezuela · Primer grado</p></div>
+    <section><h2>Cómo usar la web</h2><p>Abre una historia, escucha cada escena y conversa sobre sus detalles. Después, invita al grupo a jugar con lo que vio.</p>
+      <ul><li>Relacionar un paisaje con una vivienda o lugar de reunión.</li><li>Distinguir alimentos, objetos y prendas en su contexto.</li><li>Reconocer que los pueblos originarios siguen presentes en Venezuela.</li></ul>
+      <h3>Los juegos</h3>
+      <ul>
+        <li><b>¿Qué ves?</b> y <b>Reto del explorador</b>: comprensión y vocabulario, con pistas y enlace a la lección.</li>
+        <li><b>Atrapa los alimentos</b>: coordinación ojo-mano y discriminación (alimento / no alimento).</li>
+        <li><b>¿De qué pueblo es?</b>: clasificar objetos según la historia de cada pueblo.</li>
+        <li><b>Pesca de letras</b>: conciencia fonológica, sonido inicial de palabras.</li>
+        <li><b>Teje el patrón</b>: patrones y figuras geométricas inspirados en la manta wayúu.</li>
+        <li><b>Ordena la historia</b> y <b>Memoria</b>: secuencias temporales y atención.</li>
+      </ul>
       <p>Para conversar: ¿qué detalle de la historia te ayudó a elegir?</p>
-      <div class="actions section">${link("Abrir lecciones", "#explorar")}${link("Abrir juegos", "#jugar")}</div>
+      <div class="actions">${link("Abrir historias", "#explorar")}${link("Abrir juegos", "#jugar")}</div>
     </section>
     <section><h2>Fuentes</h2><p>Las imágenes son ilustraciones educativas. La piedra de moler de la lección humogría es una representación de su uso. La referencia histórica procede de la crónica local de Macario Sandoval. El mapa indica lugares aproximados de las historias.</p>
       <ul>${sources.map(([title, url]) => `<li><a href="${url}" target="_blank" rel="noopener noreferrer">${title}</a></li>`).join("")}
@@ -307,15 +276,15 @@ function guide() {
     </section>
     <section><h2>Dispositivos compartidos</h2>
       <p>El avance se guarda en este navegador. Puedes reiniciarlo si otro estudiante va a comenzar.</p>
-      <div class="actions" style="margin-top:.8rem">${button("Reiniciar los logros", "reset")}</div>
+      <div class="actions">${`<button type="button" class="btn secondary" data-action="reset">Reiniciar los logros</button>`}</div>
     </section>
-  </div>`;
+  </section>`;
 }
 
+/* ---------- rutas ---------- */
 function route() {
   const [page = "inicio", id, number, source] = (location.hash.slice(1) || "inicio").split("/");
-  const scene = Number(number) - 1;
-  return { page, id, scene, fromTour: source === "viaje" };
+  return { page, id, scene: Number(number) - 1, source };
 }
 
 const sceneLabels = {
@@ -324,216 +293,118 @@ const sceneLabels = {
   wayuu: "Una tejedora Wayúu le muestra su trabajo a una niña a la sombra de una enramada.",
   pemon: "Una familia Pemón comparte casabe al pie de los tepuyes de la Gran Sabana.",
 };
-const alternateScenes = { cesta: "pemon", ropa: "wayuu", memoria: "wayuu", reto: "pemon", ordenar: "warao" };
+const gameScenes = { identificar: "humogrias", atrapa: "warao", clasifica: "wayuu", memoria: "pemon", pesca: "warao", patron: "wayuu", ordenar: "pemon", reto: "pemon" };
 
-function updateScenery(page, id) {
+function updateScenery(page, id, index) {
   let scene = page === "inicio" ? "ethan" : "warao";
   if (page === "leccion" && lessonIds.includes(id)) scene = id;
-  if (page === "viaje") scene = lessonIds.includes(id) ? id : id === "fin" ? "pemon" : stops[0].id;
+  if (page === "viaje") scene = lessonIds.includes(id) ? id : "pemon";
   if (page === "jugar") scene = "wayuu";
   if (page === "progreso" || page === "guia") scene = "pemon";
-  if (page === "juego" && gameIds.includes(id)) {
-    scene = games[id].rounds?.[roundState.index]?.people ?? alternateScenes[id] ?? "warao";
-    if (id === "ordenar") scene = roundState.sequencePeople;
-  }
-  const index = route().scene;
+  if (page === "juego" && gameIds.includes(id)) scene = gameScenes[id];
   const lessonScene = page === "leccion" && peoples[id]?.scenes[index];
-  const art = lessonScene ? lessonScene[4] || lessonArt[id][index] : `escena-${scene}`;
+  const art = lessonScene ? lessonScene[4] || lessonArt[id]?.[index] || `escena-${id}` : `escena-${scene}`;
   document.body.classList.toggle("reading-lesson", Boolean(lessonScene));
+  document.body.dataset.page = page;
   if (art === sceneKey) return;
   sceneKey = art;
   scenery.className = `scenery scenery-${scene}`;
   scenery.innerHTML = `<img src="./art/${art}.webp" alt="">`;
-
 }
 
 function render() {
   stopListening();
-  const { page, id, scene, fromTour } = route();
+  cleanup?.();
+  cleanup = null;
+  const { page, id, scene, source } = route();
   let view;
   let active = page;
-  if (page === "explorar") view = `<section class="white-card gallery">${explore()}</section>`;
+  if (page === "explorar") view = explore();
   else if (page === "viaje") {
-    view = tour(lessonIds.includes(id) || id === "fin" ? id : undefined);
+    view = tour(lessonIds.includes(id) || id === "fin" ? id : stops[0].id);
     active = "explorar";
-  } else if (page === "jugar") view = `<section class="white-card gallery">${pageHead("Vamos a jugar", "Elige una actividad.")}${gameCards()}</section>`;
-  else if (page === "progreso") view = `<section class="white-card gallery">${progressView()}</section>`;
-  else if (page === "guia") view = `<section class="white-card gallery">${guide()}</section>`;
+  } else if (page === "jugar") view = `<section class="panel"><div class="page-head"><h1>¡A jugar!</h1><p>Elige un juego. Gana hasta 3 estrellas en cada uno.</p></div>${gameCards()}</section>`;
+  else if (page === "progreso") view = progressView();
+  else if (page === "guia") view = guide();
   else if (page === "leccion" && lessonIds.includes(id) && Number.isInteger(scene) && peoples[id].scenes[scene]) {
-    view = lesson(id, scene, fromTour);
+    view = lesson(id, scene, source);
     active = "explorar";
   } else if (page === "juego" && gameIds.includes(id)) {
-    if (currentGame !== id) initGame(id);
-    view = gameView(id);
+    view = gameShell(id);
     active = "jugar";
   } else {
     view = home();
+    active = "inicio";
   }
-  updateScenery(page, id);
+  updateScenery(page, id, scene);
   main.innerHTML = view;
+  if (page === "juego" && gameIds.includes(id)) mountGame(id);
   if (page === "viaje" && sceneLabels[id]) {
     const summary = document.createElement("p");
     summary.className = "sr-only";
     summary.textContent = sceneLabels[id];
     main.prepend(summary);
   }
-  document.querySelectorAll(".top nav a").forEach(anchor => {
+  document.querySelectorAll(".nav a").forEach(anchor => {
     if (anchor.hash === `#${active}`) anchor.setAttribute("aria-current", "page");
     else anchor.removeAttribute("aria-current");
   });
 }
 
 function announce(message) {
-  announcement.textContent = message;
+  announcement.textContent = "";
+  requestAnimationFrame(() => { announcement.textContent = message; });
 }
 
-function focusAction(action) {
-  main.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true });
-}
-
-function repaint(target, message) {
-  render();
-  if (target) focusAction(target);
-  else main.querySelector("#game-step")?.focus({ preventScroll: true });
-  if (message) announce(message);
-}
-
-function playAction(action, value, id) {
-  const state = roundState;
-  const game = games[id];
-  const item = game.rounds?.[state.index];
-  const index = Number(value);
-  if (action === "answer" && item && !state.solved && item.choices[index]) {
-    state.selected = index;
-    state.solved = index === item.answer;
-    state.hint = !state.solved;
-    if (state.solved) completeIfLastQuiz(id, game, state);
-    repaint(state.solved ? "next-round" : `answer:${index}`, state.solved ? item.feedback : item.hint);
-    main.querySelector(".notice")?.scrollIntoView({ block: "nearest" });
-  } else if (action === "hint" && item) {
-    state.hint = true;
-    repaint("hint", item.hint);
-    main.querySelector(".notice")?.scrollIntoView({ block: "nearest" });
-  } else if (action === "review-lesson" && item) {
-    returnToLesson = id;
-    location.hash = `leccion/${item.people}/${item.scene + 1}`;
-  } else if (action === "next-round" && state.solved) {
-    if (state.index === game.rounds.length - 1) state.done = true;
-    else {
-      state.index++;
-      state.selected = -1;
-      state.solved = false;
-      state.hint = false;
-    }
-    repaint();
-    main.querySelector("#game-step")?.scrollIntoView({ block: "nearest" });
-  } else if (action === "flip" && id === "memoria") {
-    flip(index);
-  } else if (id === "ordenar" && action === "place" && !state.solved && !state.order.includes(index)) {
-    state.order.push(index);
-    state.hint = false;
-    const next = state.shuffledOrder.find(option => !state.order.includes(option));
-    repaint(next === undefined ? "check-order" : `place:${next}`, `Escena ${state.order.length} elegida`);
-  } else if (id === "ordenar" && action === "undo" && !state.solved) {
-    const removed = state.order.pop();
-    repaint(`place:${removed}`);
-  } else if (id === "ordenar" && action === "check-order" && state.order.length === 3) {
-    state.solved = state.order.every((item, index) => item === index);
-    state.hint = !state.solved;
-    if (state.solved) complete(id);
-    else state.order = [];
-    repaint(state.solved ? "finish-game" : `place:${state.shuffledOrder[0]}`, state.solved ? "Encontraste el orden." : "Probemos de nuevo.");
-  } else if (action === "finish-game") {
-    state.done = true;
-    repaint();
-  } else if (action === "replay") {
-    initGame(id);
-    repaint();
-  }
-}
-
-function completeIfLastQuiz(id, game, state) {
-  if (state.index === game.rounds.length - 1) complete(id);
-}
-
-function flip(index) {
-  const state = roundState;
-  state.open.push(index);
-  if (state.open.length === 1) {
-    state.fact = "";
-    const next = state.deck.findIndex((_, i) => !state.open.includes(i) && !state.matched.includes(i));
-    repaint(`flip:${next}`, `Carta ${index + 1}: ${pairs[state.deck[index]].label}`);
-    return;
-  }
-  const [first, second] = state.open;
-  if (state.deck[first] === state.deck[second]) {
-    state.matched.push(first, second);
-    state.open = [];
-    state.fact = pairs[state.deck[first]].fact;
-    const finished = state.matched.length === state.deck.length;
-    if (finished) complete("memoria");
-    const next = state.deck.findIndex((_, i) => !state.matched.includes(i));
-    repaint(finished ? "finish-game" : `flip:${next}`, state.fact);
-  } else {
-    state.fact = "Estas cartas son distintas. Prueba otra vez.";
-    repaint(null, state.fact);
-    pendingFlip = setTimeout(() => {
-      state.open = [];
-      if (location.hash === "#juego/memoria" && state === roundState) repaint(`flip:${first}`);
-    }, 1200);
-  }
+function toast(message) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.setAttribute("role", "status");
+  el.textContent = message;
+  document.body.append(el);
+  setTimeout(() => el.remove(), 3200);
 }
 
 main.addEventListener("click", (event) => {
   const control = event.target.closest("[data-action]");
   if (!control) return;
   const [action, value] = control.dataset.action.split(":");
-  const { page, id, fromTour } = route();
+  const { source } = route();
   if (action === "reset" && window.confirm("¿Quieres borrar el avance guardado en este navegador?")) {
     progress.clear();
-    saveProgress();
+    stars = {};
+    save();
     location.hash = "progreso";
   } else if (action === "finish-lesson") {
+    const isNew = !progress.has(value);
     complete(value);
-    location.hash = fromTour ? tourPath(value) : "jugar";
-  } else if (action === "return-game") {
-    location.hash = `juego/${returnToLesson}`;
-  } else if (page === "juego") {
-    playAction(action, value, id);
+    if (isNew) { play("win"); confetti(); toast(`¡Ganaste el sello ${peoples[value].name}! 🏅`); }
+    location.hash = source === "viaje" ? tourPath(value) : "progreso";
+  } else if (action === "replay") {
+    gameMemory = { id: null, data: {} };
+    render();
+    main.querySelector("#game-step")?.focus({ preventScroll: true });
   }
-});
-
-main.addEventListener("change", (event) => {
-  if (event.target.id !== "sequence-people") return;
-  roundState.sequencePeople = event.target.value;
-  roundState.order = [];
-  roundState.solved = false;
-  roundState.hint = false;
-  roundState.shuffledOrder = shuffle([0, 1, 2]);
-  render();
-  main.querySelector("#sequence-people").focus();
 });
 
 function navigate() {
-  const { page, id } = route();
+  const { page, id, source } = route();
+  const keepGame = (page === "juego" && id === gameMemory.id) || (page === "leccion" && source === `juego-${gameMemory.id}`);
+  if (!keepGame) gameMemory = { id: null, data: {} };
   announce("");
-  if (page === "juego" && id === returnToLesson) {
-    returnToLesson = undefined;
-  } else if (page !== "leccion" || !returnToLesson) {
-    currentGame = undefined;
-    returnToLesson = undefined;
-  }
   render();
-  const nextRoute = location.hash;
-  if (lastRoute && nextRoute.startsWith("#leccion/") && lastRoute.split("/").slice(0, 2).join("/") === nextRoute.split("/").slice(0, 2).join("/")) {
-    window.scrollTo(0, 0);
-    main.querySelector("#scene-title")?.focus({ preventScroll: true });
-  } else {
-    window.scrollTo(0, 0);
-    main.focus({ preventScroll: true });
-  }
-  lastRoute = nextRoute;
+  window.scrollTo(0, 0);
+  (main.querySelector("#scene-title") ?? main).focus({ preventScroll: true });
 }
+
+const soundToggle = document.querySelector("[data-sound]");
+const paintSound = () => {
+  soundToggle.setAttribute("aria-pressed", String(!isMuted()));
+  soundToggle.classList.toggle("muted", isMuted());
+  soundToggle.setAttribute("aria-label", isMuted() ? "Activar sonidos" : "Silenciar sonidos");
+};
+soundToggle.addEventListener("click", () => { setMuted(!isMuted()); paintSound(); play("pop"); });
+paintSound();
 
 document.querySelector(".skip").addEventListener("click", (event) => {
   event.preventDefault();
