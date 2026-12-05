@@ -82,11 +82,13 @@ export const games = {
       question("¿Qué ves en la imagen?", options(["👒","Sombrero"],["🧤","Guantes"],["👗","Manta wayúu"]), 2, "Es una prenda que cubre el cuerpo.", "¡Es una manta wayúu!", "wayuu", 3, "manta", "Prenda larga, ancha y de colores."),
       question("¿Qué ves en la imagen?", options(["🐟","Pescado"],["🐢","Tortuga"],["🦜","Guacamaya"]), 0, "Nada con sus aletas.", "¡Es un pescado!", "warao", 2, "pescado", "Animal con aletas, escamas y cola."),
       question("¿Qué ves en la imagen?", options(["🌽","Maíz"],["🫓","Casabe"],["🍌","Plátano"]), 1, "Se prepara con yuca.", "¡Es casabe!", "pemon", 2, "casabe", "Torta redonda, delgada y plana."),
+      question("¿Qué ves en la imagen?", options(["🛶","Remo"],["🪓","Hacha de piedra"],["🧺","Cesta"]), 1, "Los humogrías hacían herramientas de piedra.", "¡Un hacha de piedra! Los humogrías la hacían.", "humogrias", 1, "hacha-piedra", "Herramienta con una cabeza de piedra atada a un mango de madera."),
+      question("¿Qué ves en la imagen?", options(["🎒","Mochila wayúu"],["🧺","Cesta"],["🛏️","Hamaca"]), 0, "Las tejedoras wayúu la tejen con hilos de colores.", "¡Una mochila wayúu!", "wayuu", 4, "mochila-wayuu", "Bolso tejido de muchos colores con dibujos geométricos."),
     ],
   },
   atrapa: {
     name: "Atrapa los alimentos", icon: "🧺", art: "pescado", color: "river", type: "catch",
-    description: "Mueve la cesta y atrapa pescado, maíz y casabe.",
+    description: "Mueve la cesta y atrapa pescado, maíz, casabe y yuca.",
   },
   clasifica: {
     name: "¿De qué pueblo es?", icon: "🏡", art: "guajira", color: "hill", type: "sort",
@@ -126,8 +128,8 @@ export const games = {
 
 /* Atrapa los alimentos: comida de las lecciones y cosas que no se comen. */
 export const catchItems = {
-  good: [["pescado", "Pescado"], ["maiz", "Maíz"], ["casabe", "Casabe"]],
-  bad: [["🥾", "Bota"], ["🧦", "Media"], ["🪨", "Piedra"], ["📎", "Clip"]],
+  good: [["pescado", "Pescado"], ["maiz", "Maíz"], ["casabe", "Casabe"], ["yuca", "Yuca"]],
+  bad: [["bota", "Bota"], ["piedra", "Piedra"], ["remo", "Remo"], ["hilos", "Hilos"]],
 };
 
 /* ¿De qué pueblo es? */
@@ -140,17 +142,19 @@ export const sortBins = [
 export const sortItems = [
   { label: "Canoa", art: "canoa", bin: "warao", hint: "Navega por los canales del delta." },
   { label: "Pescado", art: "pescado", bin: "warao", hint: "Viene del río Orinoco." },
-  { label: "Guayuco", art: "guayuco", bin: "warao", hint: "Lo usaban algunos hombres del delta." },
-  { label: "Cesta de moriche", art: "cesteria", bin: "warao", hint: "Se teje con fibras de la palma del delta." },
+  { label: "Chinchorro de moriche", art: "chinchorro-moriche", bin: "warao", hint: "Se teje con fibras de la palma del delta." },
   { label: "Manta wayúu", art: "manta", bin: "wayuu", hint: "Su nombre te da la pista." },
   { label: "Maíz", art: "maiz", bin: "wayuu", hint: "Se cultiva en La Guajira." },
-  { label: "Palabrero", art: "palabrero", bin: "wayuu", hint: "Ayuda a las familias de La Guajira." },
+  { label: "Mochila wayúu", art: "mochila-wayuu", bin: "wayuu", hint: "La tejen las tejedoras de Paraguaipoa." },
   { label: "Casabe", art: "casabe", bin: "pemon", hint: "Se prepara en la Gran Sabana." },
-  { label: "Yuca del conuco", art: "conuco", bin: "pemon", hint: "Crece cerca de los tepuyes." },
+  { label: "Yuca", art: "yuca", bin: "pemon", hint: "Crece en el conuco, cerca de los tepuyes." },
+  { label: "Budare con casabe", art: "budare", bin: "pemon", hint: "Sirve para cocinar el casabe." },
   { label: "Piedra de moler", art: "piedra-humogrias", bin: "humogrias", hint: "Herramienta de piedra del valle de La Grita." },
+  { label: "Hacha de piedra", art: "hacha-piedra", bin: "humogrias", hint: "Los humogrías daban forma a la piedra." },
+  { label: "Cuña de piedra", art: "cuna-piedra", bin: "humogrias", hint: "Servía para abrir la madera en el valle andino." },
 ];
 
-/* Memoria de imágenes. */
+/* Memoria de imágenes: cada partida usa 6 parejas al azar. */
 export const pairs = [
   { art: "canoa", label: "Canoa", fact: "La canoa sirve para navegar por los canales del delta." },
   { art: "manta", label: "Manta wayúu", fact: "La manta wayúu puede tener muchos colores." },
@@ -158,9 +162,15 @@ export const pairs = [
   { art: "maiz", label: "Maíz", fact: "En La Guajira se cultiva maíz." },
   { art: "pescado", label: "Pescado", fact: "Las familias Warao pescan en el río." },
   { art: "guayuco", label: "Guayuco", fact: "El guayuco era una prenda corta del delta." },
+  { art: "yuca", label: "Yuca", fact: "Con la raíz de yuca se prepara el casabe." },
+  { art: "mochila-wayuu", label: "Mochila", fact: "Las tejedoras wayúu tejen mochilas de colores." },
+  { art: "hacha-piedra", label: "Hacha", fact: "Los humogrías hacían hachas de piedra." },
+  { art: "chinchorro-moriche", label: "Chinchorro", fact: "El chinchorro de moriche se teje con fibras de palma." },
+  { art: "budare", label: "Budare", fact: "En el budare se cocina el casabe." },
+  { art: "cesta-tejida", label: "Cesta", fact: "Las cestas se tejen cruzando fibras." },
 ];
 
-/* Pesca de letras. */
+/* Pesca de letras: cada partida usa 6 palabras al azar. */
 export const fishingWords = [
   { word: "CANOA", art: "canoa" },
   { word: "MAÍZ", art: "maiz" },
@@ -168,6 +178,14 @@ export const fishingWords = [
   { word: "GUAYUCO", art: "guayuco" },
   { word: "MANTA", art: "manta" },
   { word: "CASABE", art: "casabe" },
+  { word: "YUCA", art: "yuca" },
+  { word: "HAMACA", art: "hamaca" },
+  { word: "CESTA", art: "cesta-tejida" },
+  { word: "REMO", art: "remo" },
+  { word: "HACHA", art: "hacha-piedra" },
+  { word: "MOCHILA", art: "mochila-wayuu" },
+  { word: "BUDARE", art: "budare" },
+  { word: "HILOS", art: "hilos" },
 ];
 
 /* Teje el patrón: cada número es una figura de la manta. */
@@ -189,6 +207,7 @@ export const patternRounds = [
 /* Ordena la historia. */
 export const stories = [
   { people: "warao", steps: [["relato-canal", "Salir en canoa"], ["relato-pesca", "Pescar en el río"], ["relato-vestido", "Volver a casa"]] },
+  { people: "wayuu", steps: [["wayuu-hilos", "Escoger los hilos de colores"], ["wayuu-tejer", "Tejer la mochila"], ["wayuu-terminada", "Mostrar la mochila terminada"]] },
   { people: "pemon", steps: [["conuco", "Sacar la yuca del conuco"], ["relato-budare", "Preparar el casabe"], ["mesa", "Compartir el casabe"]] },
   { people: "humogrias", steps: [["valle-humogrias", "Los humogrías viven en el valle"], ["piedra-humogrias", "Hacen herramientas de piedra"], ["escena-humogrias", "Se funda la ciudad de La Grita"], ["cuaderno-humogrias", "Hoy una niña aprende su historia"]] },
 ];

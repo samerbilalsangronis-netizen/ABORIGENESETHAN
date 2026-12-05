@@ -220,6 +220,7 @@ function mountGame(id) {
       const others = gameIds.filter(g => g !== id && !stars[g]);
       const suggestion = others[0] ?? gameIds[(gameIds.indexOf(id) + 1) % gameIds.length];
       body.innerHTML = `<div class="win">
+        <img class="win-ethan" src="./art/ethan-celebra.webp" alt="">
         <div class="win-stars" aria-hidden="true">${[0, 1, 2].map(i => `<i class="${i < earned ? "on" : ""}" style="animation-delay:${.2 + i * .25}s">★</i>`).join("")}</div>
         <h2 id="game-step" tabindex="-1">${cheers[earned - 1]}</h2>
         <p>Ganaste ${earned} de 3 estrellas en ${game.name}.</p>
@@ -244,7 +245,7 @@ function progressView() {
   return `<section class="panel">
     <div class="page-head"><h1>Mi pasaporte</h1><p>Gana un sello en cada historia y estrellas en cada juego.</p></div>
     <div class="passport">${lessonIds.map(id => `<a class="stamp ${progress.has(id) ? "got" : ""}" href="#leccion/${id}/1">
-      <span class="stamp-img"><img src="./art/escena-${id}.webp" alt=""></span>
+      <span class="stamp-img"><img src="./art/sello-${id}.webp" alt=""></span>
       <b>${peoples[id].name}</b><small>${progress.has(id) ? "✓ Sello ganado" : "Por descubrir"}</small></a>`).join("")}</div>
     <div class="score-row"><p class="hud-pill big">📖 Sellos: <b>${done}</b> / ${lessonIds.length}</p><p class="hud-pill big">⭐ Estrellas: <b>${totalStars()}</b> / ${max}</p></div>
     <div class="meter" role="progressbar" aria-label="Estrellas ganadas" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${totalStars()}"><i style="width:${(totalStars() / max) * 100}%"></i></div>
@@ -323,7 +324,7 @@ function render() {
   else if (page === "viaje") {
     view = tour(lessonIds.includes(id) || id === "fin" ? id : stops[0].id);
     active = "explorar";
-  } else if (page === "jugar") view = `<section class="panel"><div class="page-head"><h1>¡A jugar!</h1><p>Elige un juego. Gana hasta 3 estrellas en cada uno.</p></div>${gameCards()}</section>`;
+  } else if (page === "jugar") view = `<section class="panel"><div class="page-head with-ethan"><img class="head-ethan" src="./art/ethan-saluda.webp" alt=""><div><h1>¡A jugar!</h1><p>Elige un juego. Gana hasta 3 estrellas en cada uno.</p></div></div>${gameCards()}</section>`;
   else if (page === "progreso") view = progressView();
   else if (page === "guia") view = guide();
   else if (page === "leccion" && lessonIds.includes(id) && Number.isInteger(scene) && peoples[id].scenes[scene]) {

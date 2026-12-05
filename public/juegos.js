@@ -1,4 +1,4 @@
-import { catchItems, fishingWords, pairs, patternRounds, patternShapes, peoples, sortBins, sortItems, stories } from "./content.js";
+import { catchItems, fishingWords, pairs as allPairs, patternRounds, patternShapes, peoples, sortBins, sortItems, stories } from "./content.js";
 import { confetti, play, reducedMotion } from "./efectos.js";
 import { listenButton } from "./narracion.js";
 
@@ -25,7 +25,8 @@ function dots(total, current) {
 }
 
 function bubble(message, kind = "hint") {
-  return `<p class="bubble ${kind}" role="status">${kind === "success" ? "⭐" : "💡"} ${escapeHtml(message)}</p>`;
+  const face = kind === "success" ? "ethan-celebra" : "ethan-piensa";
+  return `<p class="bubble ${kind}" role="status"><img class="bubble-ethan" src="./art/${face}.webp" alt="" draggable="false"><span>${escapeHtml(message)}</span></p>`;
 }
 
 function shake(el) {
@@ -163,10 +164,10 @@ function catchGame(ctx) {
       <div class="good-list" aria-label="Atrapa estos alimentos">${catchItems.good.map(([art, label]) => img(art, label)).join("")}</div>
     </div>
     <div class="arena" data-arena>
-      <div class="basket" data-basket aria-hidden="true"><span>🧺</span></div>
+      <div class="basket" data-basket aria-hidden="true">${img("cesta-tejida", "")}</div>
       <div class="arena-start" data-start>
         <h2 id="game-step" tabindex="-1">Atrapa solo los alimentos de las historias</h2>
-        <p>Pescado, maíz y casabe. ¡No atrapes botas ni piedras!</p>
+        <p>Pescado, maíz, casabe y yuca. ¡No atrapes botas, piedras, remos ni hilos!</p>
         <p class="small">Mueve el dedo o el ratón sobre el río. También puedes usar las flechas ← →.</p>
         <button type="button" class="btn gold big" data-go>¡Empezar!</button>
       </div>
@@ -182,10 +183,10 @@ function catchGame(ctx) {
   const measure = () => { width = arena.clientWidth; height = arena.clientHeight; };
   const spawn = () => {
     const good = Math.random() < .62;
-    const [art, label] = good ? catchItems.good[Math.floor(Math.random() * 3)] : catchItems.bad[Math.floor(Math.random() * catchItems.bad.length)];
+    const [art, label] = good ? catchItems.good[Math.floor(Math.random() * catchItems.good.length)] : catchItems.bad[Math.floor(Math.random() * catchItems.bad.length)];
     const el = document.createElement("div");
     el.className = `faller ${good ? "good" : "bad"}`;
-    el.innerHTML = good ? img(art, "") : `<span>${art}</span>`;
+    el.innerHTML = img(art, "");
     el.setAttribute("aria-hidden", "true");
     arena.append(el);
     const level = score / goal;
@@ -348,6 +349,7 @@ function sortGame(ctx) {
 /* ---------- 4. Memoria ---------- */
 function memoryGame(ctx) {
   const { body } = ctx;
+  const pairs = shuffle(allPairs).slice(0, 6);
   const deck = shuffle([...pairs.keys(), ...pairs.keys()]);
   let open = [], matched = new Set(), moves = 0, busy = false;
 
@@ -402,7 +404,7 @@ const fishSvg = (color, letter) => `<svg viewBox="0 0 120 70" aria-hidden="true"
 
 function fishingGame(ctx) {
   const { body } = ctx;
-  const words = shuffle(fishingWords);
+  const words = shuffle(fishingWords).slice(0, 6);
   const alphabet = "ABCDEFGILMNOPRSTUVY".split("");
   let round = 0, mistakes = 0, fish = [], raf = 0, last = 0, locked = false;
   const slow = reducedMotion() ? .35 : 1;
